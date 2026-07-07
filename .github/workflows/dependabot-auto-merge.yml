@@ -1,0 +1,113 @@
+# Auto-merge Dependabot patch updates per VUL-014
+# Only merges patch versions after CI passes
+# Requires branch protection rules with required status checks enabled
+
+name: Dependabot Auto-Merge
+
+on:
+  pull_request:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  auto-merge:
+    if: github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for workflow or Dockerfile changes
+        id: workflow-check
+        run: |
+          WORKFLOW_CHANGES=$(gh pr diff "$PR_URL" --name-only | grep -c '^\.github/workflows/' || true)
+          DOCKER_CHANGES=$(gh pr diff "$PR_URL" --name-only | grep -ci 'dockerfile' || true)
+          INFRA_CHANGES=$((WORKFLOW_CHANGES + DOCKER_CHANGES))
+          echo "has_infra_changes=$INFRA_CHANGES" >> "$GITHUB_OUTPUT"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Skip — infrastructure files require manual merge
+        if: steps.workflow-check.outputs.has_infra_changes != '0'
+        run: |
+          # Avoid duplicate comments/issues on PR rebase
+          EXISTING=$(gh pr view "$PR_URL" --json comments --jq '.comments[].body' | grep -c "Auto-merge skipped" || true)
+          if [ "$EXISTING" -gt 0 ]; then
+            echo "Comment already exists — skipping"
+            exit 0
+          fi
+
+          gh pr comment "$PR_URL" --body "⚠️ **Auto-merge skipped** — this PR modifies workflow files or Dockerfiles. These contain executable infrastructure (pinned SHAs/digests) and require human review per Secure by Design standards.
+
+          **What to do:**
+          1. Open Kiro CLI in the repo
+          2. Run: \`Review the Dependabot PR at $PR_URL using patching-review\`
+          3. Kiro will verify the SHA/digest, assess breaking changes, and produce a decision document
+          4. Review and approve the decision document
+          5. Merge this PR manually: \`gh pr merge --squash $PR_URL\`
+
+          See [Dependency & Actions Management Runbook](docs/guides/DEPENDENCY-ACTIONS-RUNBOOK.md) for full process."
+          gh issue create \
+            --title "🔧 Manual merge required: infrastructure patch PR #${{ github.event.pull_request.number }}" \
+            --body "## Summary
+
+          Dependabot PR [#${{ github.event.pull_request.number }}]($PR_URL) modifies workflow files or Dockerfiles and cannot be auto-merged.
+
+          ## Why
+
+          Workflow files and Dockerfiles contain executable infrastructure — pinned commit SHAs or image digests. Per Secure by Design principles, changes to these require human verification to prevent supply chain attacks.
+
+          ## Action Required
+
+          | Step | Who | What |
+          |------|-----|------|
+          | 1 | Platform Team | Open Kiro CLI in this repo |
+          | 2 | Platform Team | Run: \`Review the Dependabot PR at $PR_URL using patching-review\` |
+          | 3 | Platform Team | Review the decision document in \`docs/decisions/patching/\` |
+          | 4 | Security Architect | Approve the decision document |
+          | 5 | Platform Team | Merge manually: \`gh pr merge --squash $PR_URL\` |
+          | 6 | Platform Team | Update \`approved_actions.json\` if action version changed |
+
+          ## Reference
+
+          - [Dependency & Actions Management Runbook](docs/guides/DEPENDENCY-ACTIONS-RUNBOOK.md)
+          - [Platform Team Guide — Workflow file bumps](docs/guides/PLATFORM-TEAM-GUIDE.md)
+          - [patching-review skill](.kiro/skills/patching-review/SKILL.md)" \
+            --label "dependencies,manual-merge-required"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fetch Dependabot metadata
+        if: steps.workflow-check.outputs.has_infra_changes == '0'
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Auto-merge patch updates
+        if: steps.workflow-check.outputs.has_infra_changes == '0' && steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prompt review for minor/major updates
+        if: steps.workflow-check.outputs.has_infra_changes == '0' && steps.metadata.outputs.update-type != 'version-update:semver-patch'
+        run: |
+          EXISTING=$(gh pr view "$PR_URL" --json comments --jq '.comments[].body' | grep -c "requires developer review" || true)
+          if [ "$EXISTING" -gt 0 ]; then exit 0; fi
+
+          gh pr comment "$PR_URL" --body "📋 **Developer review required** — this is a **${{ steps.metadata.outputs.update-type }}** update and cannot be auto-merged.
+
+          **What to do:**
+          1. Review the changelog/release notes linked in the PR description
+          2. Check for breaking changes affecting your usage
+          3. Run tests locally if unsure
+          4. Approve and merge when satisfied
+
+          For major bumps on GitHub Actions, use the \`patching-review\` skill instead. See [Runbook Section 2](docs/guides/DEPENDENCY-ACTIONS-RUNBOOK.md#2-what-gets-auto-merged-vs-manual-review)."
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

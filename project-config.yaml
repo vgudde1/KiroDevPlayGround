@@ -1,0 +1,59 @@
+# Project Configuration — Single source of truth for project-specific values.
+# All Terraform modules and CI/CD workflows read from this file.
+# Generate with: ./init-project.sh (macOS/Linux) or python init-project.py (Windows)
+# Or edit directly.
+
+project:
+  name: "CHANGE_ME"
+  description: "Brief project description"
+  owner: "team-name"
+  cost_center: "CHANGE_ME"
+
+contacts:
+  tech_lead: "tech-lead@example.com"
+  finops: "finops@example.com"
+  security: "security@example.com"
+
+budget:
+  monthly_limit: 0
+  currency: "USD"
+
+cloud:
+  provider: "aws" # aws | azure | both
+  region: "eu-west-2"
+  # Azure-specific (required if provider is azure or both)
+  azure_region: "uksouth"
+
+tags:
+  Environment: "prod"
+  ManagedBy: "terraform"
+
+# Optional compliance frameworks — enable only what applies to this project.
+# When enabled, Kiro applies additional steering requirements from the
+# relevant framework during design, build, and review phases.
+compliance:
+  pci_dss: false # PCI DSS 4.0 — enable for projects handling cardholder data
+
+# Approval authorities by type.
+# Referenced by CODEOWNERS, design phase reviews, environment protection,
+# and incident response. Update here when people/groups change.
+approvals:
+  architecture:
+    group: "@Severntrent/architecture-team"
+    lead: "solution-architect@example.com"
+    board: "@Severntrent/architecture-review-board"
+  security:
+    group: "@Severntrent/security-team"
+    lead: "security-architect@example.com"
+    ciso: "ciso@example.com"
+  product:
+    owner: "product-owner@example.com"
+  finops:
+    group: "@Severntrent/finops-team"
+    lead: "finops-lead@example.com"
+  leadership:
+    technical_director: "technical-director@example.com"
+  production_deploy:
+    required_reviewers:
+      - "@Severntrent/security-team"
+      - "@Severntrent/tech-leads"

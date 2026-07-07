@@ -1,0 +1,30 @@
+[
+  {
+    "cvss_min": 9.0,
+    "cvss_max": 10.0,
+    "severity": "Critical",
+    "remediation_sla": "24 hours",
+    "pipeline_behaviour": "Block deployment"
+  },
+  {
+    "cvss_min": 7.0,
+    "cvss_max": 8.9,
+    "severity": "High",
+    "remediation_sla": "7 calendar days",
+    "pipeline_behaviour": "Block deployment"
+  },
+  {
+    "cvss_min": 4.0,
+    "cvss_max": 6.9,
+    "severity": "Medium",
+    "remediation_sla": "30 calendar days",
+    "pipeline_behaviour": "Warn, allow deployment"
+  },
+  {
+    "cvss_min": 0.1,
+    "cvss_max": 3.9,
+    "severity": "Low",
+    "remediation_sla": "90 calendar days",
+    "pipeline_behaviour": "Allow deployment"
+  }
+]

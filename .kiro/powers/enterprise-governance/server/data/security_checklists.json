@@ -1,0 +1,103 @@
+{
+  "aws_mandatory_services": [
+    {
+      "service": "AWS CloudTrail",
+      "purpose": "API audit logging",
+      "configuration": "Organisation trail, all regions, management + data events for S3/Lambda"
+    },
+    {
+      "service": "AWS GuardDuty",
+      "purpose": "Threat detection",
+      "configuration": "Enabled in all regions, all protection types (S3, EKS, Lambda, RDS, Malware, Runtime Monitoring, ECS Runtime)"
+    },
+    {
+      "service": "AWS Security Hub",
+      "purpose": "Centralised findings",
+      "configuration": "MANDATORY \u2014 CIS AWS Foundations Benchmark, AWS Foundational Security Best Practices. Cannot be disabled."
+    },
+    {
+      "service": "AWS Config",
+      "purpose": "Configuration compliance",
+      "configuration": "All resource types, conformance packs for CIS Benchmarks"
+    },
+    {
+      "service": "Amazon Inspector",
+      "purpose": "Vulnerability scanning",
+      "configuration": "EC2, Lambda, ECR scanning enabled"
+    },
+    {
+      "service": "VPC Flow Logs",
+      "purpose": "Network traffic logging",
+      "configuration": "All VPCs, sent to CloudWatch Logs and S3"
+    }
+  ],
+  "azure_mandatory_services": [
+    {
+      "service": "Microsoft Defender for Cloud",
+      "purpose": "Threat detection + vulnerability assessment",
+      "configuration": "Standard tier for VMs, App Services, Storage, SQL, Key Vaults, ARM, Containers"
+    },
+    {
+      "service": "Azure Policy",
+      "purpose": "Configuration compliance",
+      "configuration": "CIS Azure Foundations Benchmark + Azure Security Benchmark assigned"
+    },
+    {
+      "service": "Activity Log",
+      "purpose": "API audit logging",
+      "configuration": "Diagnostic settings forwarding Administrative, Security, Alert, Policy categories to Log Analytics"
+    },
+    {
+      "service": "Azure Key Vault",
+      "purpose": "Key/secret management",
+      "configuration": "Per-classification-level vaults, RBAC auth, purge protection, audit logging to Log Analytics"
+    },
+    {
+      "service": "NSG Flow Logs",
+      "purpose": "Network traffic logging",
+      "configuration": "All NSGs, sent to Log Analytics and Storage Account"
+    },
+    {
+      "service": "Microsoft Sentinel",
+      "purpose": "SIEM (native)",
+      "configuration": "Enabled on Log Analytics workspace, Entra ID + Defender data connectors"
+    }
+  ],
+  "alert_routing": [
+    {
+      "source": "Sentinel \u2014 Critical rule",
+      "severity": "Critical",
+      "route": "PagerDuty \u2192 On-call engineer \u2192 Incident Commander (15 min)"
+    },
+    {
+      "source": "Sentinel \u2014 High rule",
+      "severity": "High",
+      "route": "PagerDuty \u2192 On-call engineer (1 hour)"
+    },
+    {
+      "source": "Sentinel \u2014 Medium rule",
+      "severity": "Medium",
+      "route": "Slack #security-alerts \u2192 Security team (next business day)"
+    },
+    {
+      "source": "GuardDuty \u2014 High/Critical",
+      "severity": "High/Critical",
+      "route": "PagerDuty (via EventBridge \u2192 SNS)"
+    },
+    {
+      "source": "Security Hub \u2014 Critical finding",
+      "severity": "Critical",
+      "route": "PagerDuty (via EventBridge \u2192 SNS)"
+    },
+    {
+      "source": "Zscaler \u2014 Malware/DLP",
+      "severity": "High",
+      "route": "PagerDuty + Slack #security-alerts"
+    },
+    {
+      "source": "BeyondTrust \u2014 Policy violation",
+      "severity": "High",
+      "route": "PagerDuty + Slack #security-alerts"
+    }
+  ]
+}

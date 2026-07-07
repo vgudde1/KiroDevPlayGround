@@ -1,0 +1,8 @@
+{
+  "name": "BookOfG",
+  "description": "Enterprise steering standards, security governance, and project bootstrapping",
+  "resources": [
+    "file://.kiro/settings/*.md",
+    "skill://.kiro/skills/**/SKILL.md"
+  ]
+}

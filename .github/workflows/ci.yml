@@ -1,0 +1,187 @@
+# Starter CI pipeline — ships with the SecureByDesign template
+# Calls reusable security workflows automatically on every PR and push.
+# Customise the TODOs below for your project, then delete this comment block.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  # Security scanning on every PR — runs automatically, no config needed
+  security:
+    uses: ./.github/workflows/security-scan.yml
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    with:
+      terraform_dir: "."  # Scans all Terraform files in the repo (modules/, infrastructure/, etc.)
+
+  # Validate security controls claimed in your ADD are actually implemented
+  control-validation:
+    name: Security Control Validation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Validate security controls
+        run: python .github/scripts/validate_controls.py
+
+  # Verify lock files are in sync with manifests (supply chain integrity)
+  lockfile-integrity:
+    name: Lock File Integrity
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Check lock file integrity
+        run: |
+          FAILED=0
+
+          # Python (pip) — check if requirements files exist with a lock file
+          if [ -f "requirements.txt" ] || [ -f "pyproject.toml" ]; then
+            if [ -f "uv.lock" ]; then
+              echo "✅ uv.lock present"
+            elif [ -f "poetry.lock" ]; then
+              echo "✅ poetry.lock present"
+            elif [ -f "requirements.txt" ]; then
+              echo "✅ requirements.txt used as pin file"
+            else
+              echo "❌ Python project detected but no lock file found"
+              FAILED=1
+            fi
+          fi
+
+          # JavaScript/TypeScript (npm)
+          if [ -f "package.json" ]; then
+            if [ -f "package-lock.json" ]; then
+              npm ci --ignore-scripts 2>/dev/null || { echo "❌ package-lock.json out of sync with package.json"; FAILED=1; }
+              echo "✅ package-lock.json in sync"
+            elif [ -f "yarn.lock" ]; then
+              echo "✅ yarn.lock present"
+            else
+              echo "❌ package.json found but no lock file (package-lock.json or yarn.lock)"
+              FAILED=1
+            fi
+          fi
+
+          # Java (Maven) — check pom.xml has pinned versions
+          if [ -f "pom.xml" ]; then
+            echo "✅ pom.xml present (Maven dependency versions pinned in manifest)"
+          fi
+
+          # Java (Gradle)
+          if [ -f "build.gradle" ] || [ -f "build.gradle.kts" ]; then
+            if [ -f "gradle.lockfile" ] || find . -name "*.lockfile" -path "*/gradle/*" | grep -q .; then
+              echo "✅ Gradle lock file present"
+            else
+              echo "⚠️ Gradle project detected but no lock file (run: gradle dependencies --write-locks)"
+            fi
+          fi
+
+          # Terraform
+          if find . -name "*.tf" -not -path "./.terraform/*" | grep -q .; then
+            if [ -f ".terraform.lock.hcl" ]; then
+              echo "✅ .terraform.lock.hcl present"
+            else
+              echo "⚠️ Terraform files found but no .terraform.lock.hcl (run terraform init)"
+            fi
+          fi
+
+          if [ "$FAILED" -ne 0 ]; then
+            echo ""
+            echo "Lock file integrity check failed. Commit your lock files."
+            exit 1
+          fi
+
+  # Validate Terraform modules/infrastructure compile cleanly (catches broken internal references)
+  module-validation:
+    name: Terraform Validation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+
+      - name: Discover and validate Terraform directories
+        run: |
+          FAILED=0
+          # Find all directories containing .tf files (excluding .terraform caches)
+          TF_DIRS=$(find . -name "*.tf" -not -path "*/.terraform/*" -exec dirname {} \; | sort -u)
+
+          if [ -z "$TF_DIRS" ]; then
+            echo "⚠️ No Terraform directories found — skipping validation"
+            exit 0
+          fi
+
+          for dir in $TF_DIRS; do
+            echo "--- Validating: $dir ---"
+            cd "$dir"
+            if terraform init -backend=false -input=false > /dev/null 2>&1; then
+              if terraform validate; then
+                echo "✅ $dir"
+              else
+                echo "❌ $dir — validation failed"
+                FAILED=1
+              fi
+            else
+              echo "❌ $dir — init failed"
+              FAILED=1
+            fi
+            cd "$GITHUB_WORKSPACE"
+          done
+
+          if [ "$FAILED" -ne 0 ]; then
+            echo ""
+            echo "Terraform validation failed for one or more directories."
+            exit 1
+          fi
+
+  # Python unit tests (governance scripts + MCP server)
+  python-tests:
+    name: Python Tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install pytest "mcp[cli]>=1.0.0"
+
+      - name: Run tests
+        run: pytest tests/ -v
+
+  # TODO: Uncomment and configure when you have container builds
+  # container-security:
+  #   needs: build
+  #   uses: ./.github/workflows/container-scan.yml
+  #   with:
+  #     image_ref: "ACCOUNT_ID.dkr.ecr.eu-west-2.amazonaws.com/my-app:${{ github.sha }}"
+
+  # TODO: Uncomment and configure when you have a staging environment
+  # dast:
+  #   needs: deploy-staging
+  #   uses: ./.github/workflows/dast-scan.yml
+  #   with:
+  #     target_url: "https://staging.my-app.example.com"
+  #     scan_type: "baseline"

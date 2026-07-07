@@ -1,0 +1,110 @@
+{
+  "_metadata": {
+    "description": "Data classification conditional logic — maps field characteristics to classification levels",
+    "documentation_reference": "data-protection-standards.md#data-classification-process",
+    "last_reviewed": "2026-05-26",
+    "review_trigger": "Changes to Classification Levels or Encryption sections in steering"
+  },
+  "classification_decision_tree": {
+    "description": "Priority-ordered rules. First match wins.",
+    "rules": [
+      {
+        "rule_id": "secret_by_content",
+        "classification": "secret",
+        "condition": "Field name or description contains: password, secret, key, token, credential, api_key, private_key, connection_string",
+        "indicators": ["password", "secret", "key", "token", "credential", "api_key", "private_key", "connection_string"],
+        "match_on": ["field_name", "description"],
+        "documentation_reference": "data-protection-standards.md#classification-levels"
+      },
+      {
+        "rule_id": "customer_sensitive_by_pii_flag",
+        "classification": "customer-sensitive",
+        "condition": "contains_pii is explicitly true",
+        "indicators": [],
+        "match_on": ["contains_pii"],
+        "documentation_reference": "data-protection-standards.md#classification-levels"
+      },
+      {
+        "rule_id": "customer_sensitive_by_pii_indicators",
+        "classification": "customer-sensitive",
+        "condition": "Field name or description contains PII indicators",
+        "indicators": ["email", "phone", "address", "name", "dob", "birth", "ssn", "nino", "passport", "license", "card", "payment", "salary", "medical", "health", "national_insurance", "sort_code", "account_number"],
+        "match_on": ["field_name", "description"],
+        "documentation_reference": "data-protection-standards.md#classification-levels"
+      },
+      {
+        "rule_id": "commercially_sensitive_by_content",
+        "classification": "commercially-sensitive",
+        "condition": "Field description contains commercial indicators",
+        "indicators": ["pricing", "cost", "revenue", "contract", "procurement", "strategy", "margin", "forecast", "budget", "tender", "bid"],
+        "match_on": ["description"],
+        "documentation_reference": "data-protection-standards.md#classification-levels"
+      },
+      {
+        "rule_id": "default_unclassified",
+        "classification": "unclassified",
+        "condition": "No other rule matched",
+        "indicators": [],
+        "match_on": [],
+        "documentation_reference": "data-protection-standards.md#classification-levels"
+      }
+    ]
+  },
+  "post_classification": {
+    "encryption": {
+      "description": "After classification, determine encryption requirement by level + cloud",
+      "data_source": "classification_rules.json → encryption_at_rest",
+      "documentation_reference": "data-protection-standards.md#at-rest"
+    },
+    "isolation": {
+      "secret": "Dedicated account/subscription with no shared access",
+      "customer-sensitive": "Dedicated resource group with Private Endpoints, GDPR controls",
+      "commercially-sensitive": "Separate resource group; can share subscription with other commercially sensitive workloads",
+      "unclassified": "Standard resource group",
+      "public": "No isolation required",
+      "documentation_reference": "data-protection-standards.md#account--subscription-separation"
+    },
+    "risk_appetite": {
+      "secret": "Zero tolerance — all identified risks must be mitigated",
+      "customer-sensitive": "Zero tolerance — all identified risks must be mitigated",
+      "commercially-sensitive": "Low appetite — risks mitigated unless cost-prohibitive with documented exception",
+      "unclassified": "Moderate appetite — standard controls sufficient",
+      "public": "High appetite — minimal controls",
+      "documentation_reference": "security-governance-standards.md#risk-appetite"
+    },
+    "exception_approver": {
+      "secret": "CISO + Technical Director",
+      "customer-sensitive": "CISO",
+      "commercially-sensitive": "Security Architect",
+      "unclassified": "Tech Lead",
+      "public": "Tech Lead",
+      "documentation_reference": "security-governance-standards.md#exception-process"
+    },
+    "additional_requirements": {
+      "secret": [
+        "Audit logging mandatory",
+        "Access review quarterly",
+        "Rotation policy required",
+        "Break-glass procedure documented"
+      ],
+      "customer-sensitive": [
+        "GDPR data subject access capability",
+        "Audit logging mandatory",
+        "Data retention policy required",
+        "Right-to-erasure within 30 days"
+      ],
+      "commercially-sensitive": [
+        "Audit logging recommended",
+        "Access restricted to project team"
+      ],
+      "unclassified": [],
+      "public": []
+    }
+  },
+  "tagging_convention": {
+    "tag_key": "DataClassification",
+    "valid_values": ["secret", "customer-sensitive", "commercially-sensitive", "unclassified", "public"],
+    "default_if_unclassified": "commercially-sensitive",
+    "documentation_reference": "data-protection-standards.md#tagging--labelling"
+  }
+}

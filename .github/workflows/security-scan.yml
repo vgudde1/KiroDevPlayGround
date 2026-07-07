@@ -1,0 +1,123 @@
+# Reusable security scan workflow — called on every PR
+# Per secure-pipeline-standards.md: SAST + SCA + IaC scan + secrets scan
+
+name: Security Scan
+
+on:
+  workflow_call:
+    inputs:
+      terraform_dir:
+        description: "Directory containing Terraform files (empty to skip IaC scan)"
+        required: false
+        type: string
+        default: ""
+      python_version:
+        description: "Python version for Checkov"
+        required: false
+        type: string
+        default: "3.12"
+
+permissions: {}
+
+jobs:
+  secrets-scan:
+    name: Secrets Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar xz
+          sudo mv gitleaks /usr/local/bin/
+
+      - name: Run gitleaks
+        run: gitleaks detect --source . --verbose
+
+  sca-scan:
+    name: Dependency Scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Install Trivy
+        env:
+          TRIVY_VERSION: "0.70.0"
+        run: |
+          wget -qO trivy.deb "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.deb"
+          sudo dpkg -i trivy.deb
+          rm trivy.deb
+
+      - name: Run Trivy vulnerability scanner
+        run: trivy fs --severity CRITICAL,HIGH --exit-code 1 .
+
+  licence-scan:
+    name: Licence Compliance
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Install Trivy
+        env:
+          TRIVY_VERSION: "0.70.0"
+        run: |
+          wget -qO trivy.deb "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.deb"
+          sudo dpkg -i trivy.deb
+          rm trivy.deb
+
+      - name: Run Trivy licence scanner
+        run: trivy fs --scanners license --severity CRITICAL --exit-code 1 .
+
+  iac-scan:
+    name: IaC Security Scan
+    if: inputs.terraform_dir != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Install Checkov
+        run: pip install checkov
+
+      - name: Run Checkov
+        run: |
+          CHECKOV_ARGS="-d ${{ inputs.terraform_dir }}"
+          CHECKOV_ARGS="$CHECKOV_ARGS --output sarif --output-file checkov.sarif --compact"
+
+          # Auto-detect project-specific checkov config (risk-accepted skips)
+          # When config file exists, all skip-check and soft-fail-on settings should be in the config
+          # to avoid CLI args overriding the config file's skip list.
+          if [ -f ".checkov.yaml" ]; then
+            echo "Using .checkov.yaml config"
+            CHECKOV_ARGS="$CHECKOV_ARGS --config-file .checkov.yaml"
+          elif [ -f "${{ inputs.terraform_dir }}/.checkov.yaml" ]; then
+            echo "Using ${{ inputs.terraform_dir }}/.checkov.yaml config"
+            CHECKOV_ARGS="$CHECKOV_ARGS --config-file ${{ inputs.terraform_dir }}/.checkov.yaml"
+          else
+            # No config file — apply sensible defaults via CLI
+            CHECKOV_ARGS="$CHECKOV_ARGS --soft-fail-on LOW --skip-check CKV_GHA_7"
+          fi
+
+          eval checkov $CHECKOV_ARGS
+
+      - name: Upload SARIF
+        if: always()
+        continue-on-error: true  # Requires GitHub Advanced Security; non-blocking if unavailable
+        uses: github/codeql-action/upload-sarif@8aad20d150bbac5944a9f9d289da16a4b0d87c1e # v4.36.2
+        with:
+          sarif_file: "checkov.sarif"

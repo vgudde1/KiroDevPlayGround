@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Validate GitHub Actions in workflows",
+  "description": "When workflow files are edited, verify all actions are approved and SHA-pinned correctly",
+  "version": "1.0.0",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [".github/workflows/*.yml", ".github/workflows/*.yaml"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A GitHub Actions workflow file was modified. Parse the workflow and for each 'uses:' line, call validate_github_action to verify the action is approved and the SHA is correct. Report any unapproved actions or incorrect SHAs."
+  }
+}

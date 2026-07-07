@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Verify infrastructure placement",
+  "description": "When new Terraform files are created, verify the cloud provider aligns with the placement recommendation",
+  "version": "1.0.0",
+  "when": {
+    "type": "fileCreated",
+    "patterns": ["infrastructure/**/*.tf", "modules/**/*.tf", "terraform/**/*.tf"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A new Terraform file was created. Determine the target cloud provider from the resource types. If this is a new project or module, call get_placement_recommendation with the project's LOB and integrations to verify the provider choice aligns with governance. Report any misalignment."
+  }
+}

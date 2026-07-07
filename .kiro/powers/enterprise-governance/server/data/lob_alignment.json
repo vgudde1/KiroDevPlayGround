@@ -1,0 +1,37 @@
+[
+  {
+    "lob": "Asset Management",
+    "preferred_provider": "aws",
+    "rationale": "Existing workloads, IoT/edge affinity"
+  },
+  {
+    "lob": "Operations",
+    "preferred_provider": "aws",
+    "rationale": "SCADA, operational systems"
+  },
+  {
+    "lob": "Customer",
+    "preferred_provider": "azure",
+    "rationale": "CRM integration, analytics"
+  },
+  {
+    "lob": "Back Office (SAP)",
+    "preferred_provider": "azure",
+    "rationale": "SAP RISE, Microsoft stack"
+  },
+  {
+    "lob": "Finance",
+    "preferred_provider": "azure",
+    "rationale": "SAP integration"
+  },
+  {
+    "lob": "HR",
+    "preferred_provider": "azure",
+    "rationale": "SAP integration"
+  },
+  {
+    "lob": "Procurement",
+    "preferred_provider": "azure",
+    "rationale": "SAP integration"
+  }
+]

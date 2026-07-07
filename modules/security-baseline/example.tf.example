@@ -1,0 +1,70 @@
+# Example: Using the security baseline module
+#
+# Add this to your project's Terraform configuration.
+# The module deploys all mandatory security services per
+# security-monitoring-standards.md and data-protection-standards.md.
+
+module "security_baseline" {
+  source = "git::https://github.com/Severntrent/SecureByDesign.git//modules/security-baseline"
+
+  project_name   = "my-project"
+  environment    = "prod"
+  aws_account_id = data.aws_caller_identity.current.account_id
+
+  # CloudTrail — point to your centralised logging bucket
+  cloudtrail_s3_bucket_name     = "my-org-security-logs-${data.aws_caller_identity.current.account_id}"
+  cloudtrail_enable_data_events = true
+
+  # KMS — who can administer encryption keys
+  kms_key_administrators = [
+    "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/SecurityAdmin"
+  ]
+
+  # VPC — enable if you have a VPC (serverless-only projects may not)
+  enable_vpc_endpoints    = true
+  enable_vpc_flow_logs    = true
+  vpc_id                  = module.vpc.vpc_id
+  private_subnet_ids      = module.vpc.private_subnet_ids
+  private_route_table_ids = module.vpc.private_route_table_ids
+
+  # Sentinel — optional S3 bucket for log forwarding to MS Sentinel
+  sentinel_s3_bucket_name = "my-org-sentinel-ingest"
+
+  tags = {
+    Project        = "my-project"
+    Environment    = "prod"
+    Owner          = "platform-team"
+    CostCenter     = "engineering"
+    ManagedBy      = "terraform"
+  }
+}
+
+data "aws_caller_identity" "current" {}
+
+# Use the KMS keys for your data stores:
+#
+# resource "aws_dynamodb_table" "users" {
+#   ...
+#   server_side_encryption {
+#     enabled     = true
+#     kms_key_arn = module.security_baseline.kms_key_restricted_arn  # PII data
+#   }
+# }
+#
+# resource "aws_s3_bucket_server_side_encryption_configuration" "docs" {
+#   bucket = aws_s3_bucket.docs.id
+#   rule {
+#     apply_server_side_encryption_by_default {
+#       sse_algorithm     = "aws:kms"
+#       kms_master_key_id = module.security_baseline.kms_key_confidential_arn
+#     }
+#   }
+# }
+#
+# Subscribe PagerDuty to security alerts:
+#
+# resource "aws_sns_topic_subscription" "pagerduty" {
+#   topic_arn = module.security_baseline.security_alerts_sns_topic_arn
+#   protocol  = "https"
+#   endpoint  = "https://events.pagerduty.com/integration/YOUR_KEY/enqueue"
+# }

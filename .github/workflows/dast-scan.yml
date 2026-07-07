@@ -1,0 +1,51 @@
+# Reusable DAST workflow — called after deploy to staging
+# Per secure-pipeline-standards.md: OWASP ZAP baseline per deploy, full scan weekly
+#
+# Usage:
+#   jobs:
+#     dast:
+#       uses: ./.github/workflows/dast-scan.yml
+#       with:
+#         target_url: "https://staging.my-app.example.com"
+#         scan_type: "baseline"
+
+name: DAST Scan
+
+on:
+  workflow_call:
+    inputs:
+      target_url:
+        description: "URL to scan"
+        required: true
+        type: string
+      scan_type:
+        description: "Scan type: baseline (fast, per deploy) or full (thorough, weekly)"
+        required: false
+        type: string
+        default: "baseline"
+
+permissions: {}
+
+jobs:
+  zap-scan:
+    name: OWASP ZAP ${{ inputs.scan_type }} scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: ZAP Baseline Scan
+        if: inputs.scan_type == 'baseline'
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: ${{ inputs.target_url }}
+          rules_file_name: ""
+          cmd_options: "-a"
+
+      - name: ZAP Full Scan
+        if: inputs.scan_type == 'full'
+        uses: zaproxy/action-full-scan@3c58388149901b9a03b7718852c5ba889646c27c # v0.13.0
+        with:
+          target: ${{ inputs.target_url }}
+          rules_file_name: ""
+          cmd_options: "-a"

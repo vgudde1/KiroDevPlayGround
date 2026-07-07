@@ -1,0 +1,82 @@
+[
+  {
+    "action": "actions/checkout",
+    "version": "v7.0.0",
+    "sha": "9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0"
+  },
+  {
+    "action": "actions/setup-python",
+    "version": "v6.3.0",
+    "sha": "ece7cb06caefa5fff74198d8649806c4678c61a1"
+  },
+  {
+    "action": "actions/setup-node",
+    "version": "v4.4.0",
+    "sha": "49933ea5288caeca8642d1e84afbd3f7d6820020"
+  },
+  {
+    "action": "actions/upload-artifact",
+    "version": "v7.0.1",
+    "sha": "043fb46d1a93c77aae656e7c1c64a875d1fc6a0a"
+  },
+  {
+    "action": "actions/github-script",
+    "version": "v9.0.0",
+    "sha": "3a2844b7e9c422d3c10d287c895573f7108da1b3"
+  },
+  {
+    "action": "bridgecrewio/checkov-action",
+    "version": "v12.2964.0",
+    "sha": "87cb061d2ad2522f7714e5e34e3a5b9957314198"
+  },
+  {
+    "action": "aquasecurity/trivy-action",
+    "version": "v0.31.0",
+    "sha": "76071ef0d7ec797419534a183b498b4d6366cf37"
+  },
+  {
+    "action": "github/codeql-action",
+    "version": "v4.36.2",
+    "sha": "8aad20d150bbac5944a9f9d289da16a4b0d87c1e"
+  },
+  {
+    "action": "gitleaks/gitleaks-action",
+    "version": "v2.3.9",
+    "sha": "ff98106e4c7b2bc287b24eaf42907196329070c7"
+  },
+  {
+    "action": "dependabot/fetch-metadata",
+    "version": "v3.1.0",
+    "sha": "25dd0e34f4fe68f24cc83900b1fe3fe149efef98"
+  },
+  {
+    "action": "aws-actions/configure-aws-credentials",
+    "version": "v6.2.1",
+    "sha": "254c19bd240aabef8777f48595e9d2d7b972184b"
+  },
+  {
+    "action": "hashicorp/setup-terraform",
+    "version": "v4.0.1",
+    "sha": "dfe3c3f87815947d99a8997f908cb6525fc44e9e"
+  },
+  {
+    "action": "anchore/sbom-action",
+    "version": "v0.24.0",
+    "sha": "e22c389904149dbc22b58101806040fa8d37a610"
+  },
+  {
+    "action": "zaproxy/action-baseline",
+    "version": "v0.15.0",
+    "sha": "de8ad967d3548d44ef623df22cf95c3b0baf8b25"
+  },
+  {
+    "action": "zaproxy/action-full-scan",
+    "version": "v0.13.0",
+    "sha": "3c58388149901b9a03b7718852c5ba889646c27c"
+  },
+  {
+    "action": "actions/create-github-app-token",
+    "version": "v3",
+    "sha": "bcd2ba49218906704ab6c1aa796996da409d3eb1"
+  }
+]

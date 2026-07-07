@@ -1,0 +1,32 @@
+# Example: Deploy budget control using project-config.yaml
+#
+# The project-config.yaml at the repo root is the single source of truth.
+# Read it with yamldecode and pass values to the module.
+
+locals {
+  config   = yamldecode(file("${path.root}/project-config.yaml"))
+  project  = local.config.project
+  contacts = local.config.contacts
+  budget   = local.config.budget
+  tags     = local.config.tags
+}
+
+module "budget_control" {
+  source = "git::https://github.com/Severntrent/SecureByDesign.git//modules/budget-control"
+
+  project_name         = local.project.name
+  environment          = local.tags.Environment
+  monthly_budget_limit = local.budget.monthly_limit
+
+  alert_email_addresses = [
+    local.contacts.finops,
+    local.contacts.tech_lead,
+  ]
+
+  # Optional: scope budget to project tag
+  cost_filters = {
+    TagKeyValue = ["user:Project$${local.project.name}"]
+  }
+
+  tags = local.tags
+}

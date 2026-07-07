@@ -1,0 +1,385 @@
+name: Design Workflow Automation
+
+on:
+  push:
+    paths:
+      - 'requirements/**'
+      - 'design/**'
+  issues:
+    types: [labeled]
+  pull_request:
+    types: [labeled, unlabeled]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Action to perform'
+        required: true
+        type: choice
+        options:
+          - validate-design
+          - create-tasks
+      model_id:
+        description: 'Bedrock Model ID'
+        required: false
+        default: 'amazon.nova-pro-v1:0'
+        type: string
+      max_tokens:
+        description: 'Max output tokens'
+        required: false
+        default: '10000'
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write  # Required for AWS OIDC authentication
+
+jobs:
+  notify-architect:
+    name: Notify Architect - Requirements Ready
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && contains(github.event.head_commit.modified, 'requirements/')
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      
+      - name: Check if requirements complete
+        id: check
+        run: |
+          if [ -f requirements/functional.md ] && [ -f requirements/non-functional.md ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "✅ Both requirement files found" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "⏳ Waiting for both requirement files" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      
+      - name: Create Issue for Architect
+        if: steps.check.outputs.ready == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Design Request: Requirements Ready',
+              body: [
+                '## Requirements Complete',
+                '',
+                'Both requirement files have been created and are ready for design.',
+                '',
+                '**Requirements Files:**',
+                `- [Functional Requirements](${context.payload.repository.html_url}/blob/${context.ref.replace('refs/heads/', '')}/requirements/functional.md)`,
+                `- [Non-Functional Requirements](${context.payload.repository.html_url}/blob/${context.ref.replace('refs/heads/', '')}/requirements/non-functional.md)`,
+                '',
+                '**Next Steps for Architect:**',
+                '1. Review the requirements',
+                '2. Use Kiro CLI locally to create design documents',
+                '3. Create all required deliverables in design/ directory:',
+                '   - ADD.md (includes Architecture Decisions as Section 2)',
+                '   - STRIDE.md (threat identification)',
+                '   - DREAD.md (risk scoring)',
+                '   - diagrams/*.puml',
+                '4. Commit and push design files',
+                '5. Add label design-ready to this issue',
+                '',
+                '**Design Standards:**',
+                '- Follow .kiro/settings/design-phase-automation.md',
+                '- Apply steering standards from .kiro/settings/',
+                '',
+                '**Questions?** Contact the architecture team.'
+              ].join('\n'),
+              labels: ['design-request', 'architect']
+            });
+
+  notify-design-manager:
+    name: Notify Design Process Manager
+    runs-on: ubuntu-latest
+    if: github.event.label.name == 'design-ready'
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      
+      - name: Verify Design Files Exist
+        id: verify
+        run: |
+          missing=""
+          [ ! -f design/ADD.md ] && missing="$missing ADD.md"
+          [ ! -f design/STRIDE.md ] && missing="$missing STRIDE.md"
+          [ ! -f design/DREAD.md ] && missing="$missing DREAD.md"
+          [ ! -d design/diagrams ] && missing="$missing diagrams/"
+          
+          if [ -n "$missing" ]; then
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+            echo "missing=$missing" >> "$GITHUB_OUTPUT"
+            echo "❌ Missing files: $missing" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+            echo "✅ All design files present" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      
+      - name: Create Issue for Design Process Manager
+        if: steps.verify.outputs.complete == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: 'Design Submitted: Ready for Validation',
+              body: [
+                '## Design Documents Submitted',
+                '',
+                'The architect has completed the design and submitted for validation.',
+                '',
+                '**Design Files:**',
+                `- [Architecture Design Document (includes decisions)](${context.payload.repository.html_url}/blob/${context.ref.replace('refs/heads/', '')}/design/ADD.md)`,
+                `- [STRIDE Threat Model](${context.payload.repository.html_url}/blob/${context.ref.replace('refs/heads/', '')}/design/STRIDE.md)`,
+                `- [DREAD Risk Assessment](${context.payload.repository.html_url}/blob/${context.ref.replace('refs/heads/', '')}/design/DREAD.md)`,
+                `- [C4 Diagrams](${context.payload.repository.html_url}/tree/${context.ref.replace('refs/heads/', '')}/design/diagrams)`,
+                '',
+                '**Next Steps for Design Process Manager:**',
+                '1. Review the design documents',
+                '2. Run validation manually:',
+                '   - Go to Actions tab',
+                '   - Select "Design Workflow Automation"',
+                '   - Click "Run workflow"',
+                '   - Select action: "validate-design"',
+                '   - Click "Run workflow"',
+                '3. Review generated compliance report',
+                '4. Create ARB review issue',
+                '5. Notify ARB members',
+                '',
+                '**Standards:**',
+                '- Design will be validated against .kiro/settings/*-steering-standards.md',
+                '- Compliance report will be generated at validation/compliance-report.md'
+              ].join('\n'),
+              labels: ['validation-request', 'design-manager']
+            });
+      
+      - name: Comment on Missing Files
+        if: steps.verify.outputs.complete == 'false'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const issue_number = context.issue.number || context.payload.pull_request?.number;
+            if (issue_number) {
+              const missingFiles = process.env.MISSING_FILES || 'unknown';
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue_number,
+                body: `## Design Incomplete\n\nMissing required files: ${missingFiles}\n\nPlease create all required deliverables before marking as ready.`
+              });
+            }
+        env:
+          MISSING_FILES: ${{ steps.verify.outputs.missing }}
+
+  validate-design:
+    name: Validate Design Compliance
+    runs-on: ubuntu-latest
+    if: github.event.inputs.action == 'validate-design' || github.event.label.name == 'validate-now'
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@254c19bd240aabef8777f48595e9d2d7b972184b # v6.2.1
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: eu-west-2
+      
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install boto3 pyyaml
+      
+      - name: Validate Design Against Steering
+        env:
+          BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID || github.event.inputs.model_id || 'amazon.nova-pro-v1:0' }}
+          BEDROCK_MAX_TOKENS: ${{ vars.BEDROCK_MAX_TOKENS || github.event.inputs.max_tokens || '10000' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python .github/scripts/validate-design.py
+      
+      - name: Commit Validation Report
+        run: |
+          git config user.name "Validation Bot"
+          git config user.email "validation-bot@github-actions"
+          git add validation/
+          if git diff --staged --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "🔍 Design validation report"
+            git push
+          fi
+      
+      - name: Create ARB Review Issue
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            const report = fs.readFileSync('validation/compliance-report.md', 'utf8');
+            
+            // Extract compliance score from report - robust pattern matching
+            let score = 'N/A';
+            
+            // Try to find any number near "score" or "compliance"
+            const scorePatterns = [
+              // Exact matches first
+              /Overall Compliance Score:\s*(\d+)/i,
+              /Compliance Score:\s*(\d+)/i,
+              /\bScore:\s*(\d+)/i,
+              // Flexible matches
+              /(?:overall|compliance)?\s*score[:\s-]*(\d+)/i,
+              // Number out of 100
+              /(\d+)\s*\/\s*100/,
+              // Just find first number after "score" word
+              /score.*?(\d+)/i
+            ];
+            
+            for (const pattern of scorePatterns) {
+              const match = report.match(pattern);
+              if (match && match[1]) {
+                const num = parseInt(match[1]);
+                // Sanity check: score should be 0-100
+                if (num >= 0 && num <= 100) {
+                  score = match[1];
+                  break;
+                }
+              }
+            }
+            
+            const repoUrl = context.payload.repository.html_url;
+            const branch = context.ref.replace('refs/heads/', '');
+            
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `ARB Review: Design Validation Complete (Score: ${score})`,
+              body: [
+                '## Design Validation Complete',
+                '',
+                'The design has been validated against organizational steering standards.',
+                '',
+                `**Compliance Score:** ${score}/100`,
+                '',
+                '**Validation Report:**',
+                `[View Full Report](${repoUrl}/blob/${branch}/validation/compliance-report.md)`,
+                '',
+                '**Summary:**',
+                report.substring(0, 1000) + '...',
+                '',
+                '**Next Steps for ARB:**',
+                '1. Review the compliance report',
+                '2. Review design documents',
+                '3. Assess any deviations from standards',
+                '4. Make decision:',
+                '   - **Approve:** Add label arb-approved to proceed to implementation',
+                '   - **Reject:** Add label arb-rejected and comment with required changes',
+                '',
+                '**Design Files:**',
+                `- [Architecture Design Document (includes decisions)](${repoUrl}/blob/${branch}/design/ADD.md)`,
+                `- [STRIDE Threat Model](${repoUrl}/blob/${branch}/design/STRIDE.md)`,
+                `- [C4 Diagrams](${repoUrl}/tree/${branch}/design/diagrams)`
+              ].join('\n'),
+              labels: ['arb-review', 'validation-complete']
+            });
+
+  create-implementation-tasks:
+    name: Create Implementation Tasks
+    runs-on: ubuntu-latest
+    if: github.event.label.name == 'arb-approved' || github.event.inputs.action == 'create-tasks'
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@254c19bd240aabef8777f48595e9d2d7b972184b # v6.2.1
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: eu-west-2
+      
+      - name: Setup Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install boto3 pyyaml
+      
+      - name: Generate Test Plans and Tasks
+        run: |
+          python .github/scripts/create-tasks.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Commit Generated Tasks
+        run: |
+          git config user.name "Task Bot"
+          git config user.email "task-bot@github-actions"
+          git add tasks/
+          if git diff --staged --quiet; then
+            echo "No task files to commit"
+          else
+            git commit -m "📋 Generated implementation tasks and test plan"
+            git push
+          fi
+      
+      - name: Create GitHub Issues for Tasks
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('fs');
+            
+            // Check if file exists
+            if (!fs.existsSync('tasks/implementation-tasks.json')) {
+              core.setFailed('tasks/implementation-tasks.json not found - AI response parsing failed');
+              return;
+            }
+            
+            const tasks = JSON.parse(fs.readFileSync('tasks/implementation-tasks.json', 'utf8'));
+            
+            if (!Array.isArray(tasks) || tasks.length === 0) {
+              core.setFailed('No tasks found in implementation-tasks.json');
+              return;
+            }
+            
+            console.log(`Creating ${tasks.length} GitHub issues...`);
+            
+            for (const task of tasks) {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: task.title,
+                body: task.description,
+                labels: task.labels
+              });
+            }
+            
+            const issue_number = context.issue.number || context.payload.pull_request?.number;
+            if (issue_number) {
+              const repoUrl = context.payload.repository.html_url;
+              const branch = context.ref.replace('refs/heads/', '');
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issue_number,
+                body: [
+                  '## Implementation Tasks Created',
+                  '',
+                  `${tasks.length} tasks have been created as GitHub issues.`,
+                  '',
+                  `**Test Plan:** [View Test Plan](${repoUrl}/blob/${branch}/tasks/test-plan.md)`,
+                  '',
+                  '**Tasks:** View all tasks with label implementation',
+                  '',
+                  '**Next Steps:**',
+                  '- Development team can start implementation',
+                  '- Follow test plan for quality assurance',
+                  '- Update task status as work progresses'
+                ].join('\n')
+              });
+            }

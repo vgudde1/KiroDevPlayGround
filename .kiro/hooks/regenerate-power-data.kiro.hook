@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Regenerate Power data from steering",
+  "description": "Runs the deterministic parser to regenerate JSON data files when steering files change",
+  "version": "1.0.0",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [".kiro/settings/*.md"]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "uv run --no-project --python 3.12 .kiro/powers/enterprise-governance/server/parse_steering.py"
+  }
+}

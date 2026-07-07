@@ -1,0 +1,61 @@
+{
+  "levels": [
+    {
+      "level": "Secret",
+      "definition": "Severe harm if disclosed; highest regulatory obligations",
+      "examples": "Credentials, encryption keys, authentication tokens, system secrets"
+    },
+    {
+      "level": "Customer Sensitive",
+      "definition": "Harm to individuals if disclosed; GDPR/privacy obligations",
+      "examples": "PII, PHI, payment card data, customer contact details, data subject records"
+    },
+    {
+      "level": "Commercially Sensitive",
+      "definition": "Significant commercial harm if disclosed",
+      "examples": "Procurement documents, pricing strategies, share-price-impacting data, M&A information, cost models, internal APIs, architecture documents"
+    },
+    {
+      "level": "Unclassified",
+      "definition": "Minor harm if disclosed; general internal information",
+      "examples": "Process documentation, meeting notes, non-sensitive configuration, internal comms"
+    },
+    {
+      "level": "Public",
+      "definition": "No harm if disclosed",
+      "examples": "Marketing content, public API documentation, open-source code"
+    }
+  ],
+  "encryption_at_rest": [
+    {
+      "classification": "Secret",
+      "encryption_requirement": "Mandatory",
+      "aws_key_type": "Customer-managed KMS key (CMK) with key policy",
+      "azure_key_type": "Customer-managed key in Key Vault (HSM-backed)"
+    },
+    {
+      "classification": "Customer Sensitive",
+      "encryption_requirement": "Mandatory",
+      "aws_key_type": "Customer-managed KMS key (CMK) with key policy",
+      "azure_key_type": "Customer-managed key in Key Vault (HSM-backed)"
+    },
+    {
+      "classification": "Commercially Sensitive",
+      "encryption_requirement": "Mandatory",
+      "aws_key_type": "Customer-managed KMS key (CMK)",
+      "azure_key_type": "Customer-managed key in Key Vault"
+    },
+    {
+      "classification": "Unclassified",
+      "encryption_requirement": "Mandatory",
+      "aws_key_type": "AWS-managed key",
+      "azure_key_type": "Microsoft-managed key"
+    },
+    {
+      "classification": "Public",
+      "encryption_requirement": "Mandatory",
+      "aws_key_type": "AWS-managed key",
+      "azure_key_type": "Microsoft-managed key"
+    }
+  ]
+}

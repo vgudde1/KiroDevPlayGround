@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "enterprise-governance": {
+      "command": "uv",
+      "args": ["run", "--directory", ".kiro/powers/enterprise-governance/server", "main.py"],
+      "env": {},
+      "disabled": false,
+      "autoApprove": [
+        "validate_github_action",
+        "get_vulnerability_sla",
+        "classify_field",
+        "get_security_requirements",
+        "get_placement_recommendation"
+      ]
+    }
+  }
+}

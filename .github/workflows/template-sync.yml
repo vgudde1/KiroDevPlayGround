@@ -1,0 +1,181 @@
+# Check for approved action version updates from the KiroBookOfGuidance template
+# Runs weekly — opens an issue if workflow actions are behind the approved list
+# Teams decide whether and when to apply updates
+
+name: Template Sync Check
+
+on:
+  schedule:
+    - cron: "0 8 * * 2"  # Tuesday 8am UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-action-versions:
+    name: Check Action Versions Against Template
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Generate token for template access
+        id: app-token
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+        continue-on-error: true
+        with:
+          app-id: ${{ secrets.TEMPLATE_APP_ID }}
+          private-key: ${{ secrets.TEMPLATE_APP_PRIVATE_KEY }}
+          owner: ${{ vars.TEMPLATE_ORG || 'Severntrent' }}
+          repositories: ${{ vars.TEMPLATE_REPO_NAME || 'KiroBookOfGuidance' }}
+
+      - name: Fetch approved actions list
+        if: steps.app-token.outcome == 'success'
+        run: |
+          curl -sSfL \
+            -H "Authorization: token ${{ steps.app-token.outputs.token }}" \
+            -H "Accept: application/vnd.github.raw+json" \
+            "https://api.github.com/repos/${{ vars.TEMPLATE_REPO || 'Severntrent/KiroBookOfGuidance' }}/contents/.kiro/powers/enterprise-governance/server/data/approved_actions.json" \
+            -o /tmp/approved_actions.json
+
+      - name: Check for drift
+        if: steps.app-token.outcome == 'success'
+        id: drift
+        run: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          APPROVED="/tmp/approved_actions.json"
+          DRIFT=""
+          COUNT=0
+
+          while IFS= read -r line; do
+            # Parse: "uses: owner/repo@sha # version"
+            tmp="${line#uses: }"
+            ACTION="${tmp%%@*}"
+            remainder="${tmp#*@}"
+            SHA="${remainder%% *}"
+            VERSION="${remainder##*# }"
+
+            APPROVED_SHA=$(jq -r --arg a "$ACTION" '.[] | select(.action == $a) | .sha' "$APPROVED")
+            APPROVED_VER=$(jq -r --arg a "$ACTION" '.[] | select(.action == $a) | .version' "$APPROVED")
+
+            if [ -n "$APPROVED_SHA" ] && [ "$APPROVED_SHA" != "$SHA" ]; then
+              DRIFT="${DRIFT}| \`${ACTION}\` | ${VERSION} | **${APPROVED_VER}** | \`${APPROVED_SHA}\` |\n"
+              COUNT=$((COUNT + 1))
+            fi
+          done < <(grep -roh 'uses: [^@]*@[a-f0-9]\{40\} # v[^ ]*' .github/workflows/ | sort -u)
+
+          echo "count=${COUNT}" >> "$GITHUB_OUTPUT"
+          if [ "$COUNT" -gt 0 ]; then
+            {
+              echo "table<<EOF"
+              echo -e "$DRIFT"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+            echo "has_drift=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_drift=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create or update drift issue
+        if: steps.drift.outputs.has_drift == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const title = '🔄 Action versions behind approved template';
+            const templateRepo = process.env.TEMPLATE_REPO || 'Severntrent/KiroBookOfGuidance';
+            const count = process.env.DRIFT_COUNT;
+            const table = process.env.DRIFT_TABLE;
+
+            const body = [
+              '## Template Sync: Action Version Updates Available',
+              '',
+              `The approved actions list in \`${templateRepo}\` has been updated.`,
+              `This repo has **${count}** action(s) behind the approved versions.`,
+              '',
+              '| Action | Current | Approved | SHA |',
+              '|---|---|---|---|',
+              table,
+              '',
+              '### What to do',
+              '',
+              '1. Review the [patching decision document](https://github.com/' + templateRepo + '/tree/main/docs/decisions/patching/) for context on why these versions were promoted',
+              '2. Update each action in your workflow files with the approved SHA and version comment',
+              '3. Run `actionlint` to verify',
+              '4. Close this issue when complete',
+              '',
+              '### How to update',
+              '',
+              'For each action above, replace the current `uses:` line:',
+              '```yaml',
+              'uses: <action>@<approved-sha>  # <approved-version>',
+              '```',
+              '',
+              '### Can I skip this?',
+              '',
+              'Yes — this is informational. However, staying on older versions means:',
+              '- You may miss security fixes in the action itself',
+              '- Future Dependabot PRs may propose versions beyond approved (creating noise)',
+              '- Your CI may break when GitHub deprecates the Node runtime your current version uses',
+              '',
+              '---',
+              '*This issue is auto-generated by the Template Sync Check workflow. It will be updated weekly until resolved.*'
+            ].join('\n');
+
+            // Check for existing open issue
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'template-sync',
+              per_page: 1
+            });
+
+            if (issues.length > 0) {
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issues[0].number,
+                body: body
+              });
+              console.log(`Updated existing issue #${issues[0].number}`);
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title: title,
+                body: body,
+                labels: ['template-sync', 'dependencies']
+              });
+              console.log('Created new drift issue');
+            }
+        env:
+          DRIFT_COUNT: ${{ steps.drift.outputs.count }}
+          DRIFT_TABLE: ${{ steps.drift.outputs.table }}
+          TEMPLATE_REPO: ${{ vars.TEMPLATE_REPO }}
+
+      - name: Close resolved issue
+        if: steps.drift.outputs.has_drift == 'false'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'template-sync',
+              per_page: 1
+            });
+
+            if (issues.length > 0) {
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issues[0].number,
+                state: 'closed',
+                state_reason: 'completed'
+              });
+              console.log(`Closed resolved issue #${issues[0].number}`);
+            }

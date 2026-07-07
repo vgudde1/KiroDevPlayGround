@@ -1,0 +1,48 @@
+{
+  "auto_generate": [
+    {
+      "source": "project-rules.md",
+      "table": "Approved GitHub Actions",
+      "heading": "GitHub Actions — Approved Versions",
+      "output": "approved_actions.json"
+    },
+    {
+      "source": "vulnerability-management-standards.md",
+      "table": "Remediation SLA",
+      "heading": "By Severity",
+      "output": "sla_table.json"
+    },
+    {
+      "source": "data-protection-standards.md",
+      "table": "Classification Levels + Encryption At Rest",
+      "heading": "Classification Levels",
+      "output": "classification_rules.json"
+    },
+    {
+      "source": "security-monitoring-standards.md",
+      "table": "Mandatory Services + Alert Routing",
+      "heading": "Every AWS Account Must Have",
+      "output": "security_checklists.json"
+    },
+    {
+      "source": "technology-placement-steering-standards.md",
+      "table": "LOB Alignment",
+      "heading": "Managed Segregation",
+      "output": "lob_alignment.json"
+    }
+  ],
+  "manual_review": [
+    {
+      "source": "technology-placement-steering-standards.md",
+      "section": "Placement Decision Process",
+      "output": "placement_rules.json",
+      "documentation_reference": "technology-placement-steering-standards.md#placement-decision-process"
+    },
+    {
+      "source": "data-protection-standards.md",
+      "section": "Classification Process (conditional logic)",
+      "output": "classification_logic.json",
+      "documentation_reference": "data-protection-standards.md#data-classification-process"
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+{
+  "_metadata": {
+    "description": "Placement decision tree — declarative gates referencing technology-placement-steering-standards.md",
+    "documentation_reference": "technology-placement-steering-standards.md#placement-decision-process",
+    "last_reviewed": "2026-05-26",
+    "review_trigger": "Changes to the Placement Decision Process section in steering"
+  },
+  "preparatory_questions": [
+    {"id": "prep_location", "question": "Are there specific location/sovereignty requirements?"},
+    {"id": "prep_stack", "question": "What is the application stack (runtime, middleware, database)?"},
+    {"id": "prep_integrations", "question": "What systems does this integrate with and where are they?"},
+    {"id": "prep_data_sources", "question": "Where is data sourced from and what volume?"},
+    {"id": "prep_data_sinks", "question": "Who consumes the data and where are they?"},
+    {"id": "prep_criticality", "question": "What is the business impact of downtime (RTO/RPO)?"}
+  ],
+  "steps": [
+    {
+      "gate_id": "step_1_lob_alignment",
+      "name": "Identify Preferred Provider",
+      "rule_type": "lookup",
+      "enforcement_action": "lookup_lob_alignment",
+      "data_source": "lob_alignment.json",
+      "documentation_reference": "technology-placement-steering-standards.md#step-1-identify-preferred-provider",
+      "logic": "Map LOB to preferred provider. Use case alignment takes priority over LOB alignment.",
+      "output": "ranked_providers"
+    },
+    {
+      "gate_id": "step_2_data_gravity",
+      "name": "Consider Data Gravity",
+      "rule_type": "analysis",
+      "enforcement_action": "count_integrations_per_provider",
+      "documentation_reference": "technology-placement-steering-standards.md#step-2-consider-data-gravity",
+      "logic": "List all integration points, identify provider for each, rank by data volume. If Step 1 and Step 2 align → strong indicator. If misaligned → proceed to Step 3.",
+      "known_systems": [
+        {"system": "SAP ECC", "lob": "Back Office", "location": "azure"},
+        {"system": "Kraken", "lob": "Customer", "location": "aws"},
+        {"system": "GISST/ESRI", "lob": "Asset", "location": "azure"},
+        {"system": "Site SCADA", "lob": "Asset", "location": "on-prem"},
+        {"system": "ESCADA", "lob": "Asset", "location": "azure"},
+        {"system": "Customer Analytics", "lob": "Customer", "location": "azure"},
+        {"system": "Salesforce FSM", "lob": "Mixed", "location": "aws"},
+        {"system": "Netbase", "lob": "Asset", "location": "azure"},
+        {"system": "Powercurve", "lob": "Customer", "location": "azure"}
+      ],
+      "output": "gravity_provider"
+    },
+    {
+      "gate_id": "step_3_affinities",
+      "name": "Consider Affinities",
+      "rule_type": "conditional_branch",
+      "enforcement_action": "evaluate_tech_affinity",
+      "documentation_reference": "technology-placement-steering-standards.md#step-3-consider-affinities",
+      "logic": "Affinities may adjust ranking but cannot override strategic provider if feasible.",
+      "affinities": {
+        "aws": ["LAMP", "Java", "DevOps", "IoT", "serverless-first"],
+        "azure": ["Microsoft stack", "SAP", "traditional ops", ".NET"],
+        "on-premises": ["legacy software versions", "licensing restrictions"]
+      },
+      "output": "adjusted_ranking"
+    },
+    {
+      "gate_id": "step_4_technical_fit",
+      "name": "Consider Technical Fit",
+      "rule_type": "advisory",
+      "enforcement_action": "none",
+      "documentation_reference": "technology-placement-steering-standards.md#step-4-consider-technical-fit",
+      "logic": "Team skills and architect familiarity. Cannot override preferred provider if app CAN be delivered there. May adjust ranking among multiple preferred options.",
+      "output": "adjusted_ranking"
+    },
+    {
+      "gate_id": "step_5_cost_sustainability",
+      "name": "Consider Cost and Sustainability",
+      "rule_type": "conditional_branch",
+      "enforcement_action": "check_cost_threshold",
+      "documentation_reference": "technology-placement-steering-standards.md#step-5-consider-cost-and-sustainability",
+      "logic": "If monthly cost > $5000, detailed estimate required. Significant cost difference adjusts ranking. Trivial differences ignored. Focus on long-term TCO.",
+      "cost_threshold_monthly": 5000,
+      "governance_thresholds": [
+        {"monthly_cost": 5000, "governance": "Solution Architect recommends, TAG reviews"},
+        {"monthly_cost": 50000, "governance": "SARB review required"}
+      ],
+      "output": "cost_adjusted_ranking"
+    },
+    {
+      "gate_id": "step_6_filter",
+      "name": "Filter Choices",
+      "rule_type": "validation",
+      "enforcement_action": "validate_location_and_provider_status",
+      "documentation_reference": "technology-placement-steering-standards.md#step-6-filter-choices",
+      "logic": "Check location requirements (UK strategic, EU-Ireland approved, EU-Amsterdam conditional, others disallowed). Verify provider classification (strategic, approved, conditional, disallowed). If no match, consult Enterprise Architecture.",
+      "location_tiers": {
+        "strategic": ["uksouth", "ukwest", "eu-west-2", "eu-west-1"],
+        "approved": ["eu-ireland", "northeurope"],
+        "conditional": ["eu-amsterdam", "westeurope"],
+        "disallowed": ["us-*", "ap-*", "sa-*", "me-*", "af-*"]
+      },
+      "output": "filtered_provider"
+    },
+    {
+      "gate_id": "step_7_exit_strategy",
+      "name": "Prepare Exit Approach",
+      "rule_type": "advisory",
+      "enforcement_action": "flag_exit_concerns",
+      "documentation_reference": "technology-placement-steering-standards.md#step-7-prepare-exit-approach",
+      "logic": "Evaluate licensing constraints, architecture portability (containerised? open standards? abstraction layers?), and data migration complexity. High exit difficulty lowers ranking.",
+      "exit_risk_factors": [
+        "Non-transferable licenses",
+        "Vendor-specific runtimes (no container option)",
+        "Proprietary data formats",
+        "Large data volumes (>10TB)",
+        "Regulatory constraints on data movement"
+      ],
+      "output": "exit_risk_assessment"
+    },
+    {
+      "gate_id": "step_8_justification",
+      "name": "Prepare Justification",
+      "rule_type": "generation",
+      "enforcement_action": "generate_justification_paragraph",
+      "documentation_reference": "technology-placement-steering-standards.md#step-8-prepare-justification",
+      "logic": "Single paragraph including: chosen provider, LOB/use case alignment, integration/data gravity rationale, team experience, technical capabilities, exit considerations.",
+      "output": "justification_text"
+    }
+  ],
+  "decision_rules": {
+    "strong_signal": "LOB alignment + data gravity agree → recommend with high confidence",
+    "mixed_signal": "LOB and gravity disagree → gravity wins if >=2 integration difference, else LOB wins",
+    "override_conditions": [
+      "Regulatory requirement forces specific location/provider",
+      "All integrations are on one provider (overwhelming gravity)",
+      "Licensing makes one provider technically impossible"
+    ]
+  }
+}

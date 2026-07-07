@@ -1,0 +1,18 @@
+# Weekly full DAST scan — per secure-pipeline-standards.md
+# TODO: Set your staging URL, then remove the 'if' condition
+
+name: Weekly Security Scan
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"  # Monday 3am UTC
+
+permissions: {}
+
+jobs:
+  dast-full:
+    if: vars.STAGING_URL != ''
+    uses: ./.github/workflows/dast-scan.yml
+    with:
+      target_url: "https://staging.my-app.example.com"
+      scan_type: "full"

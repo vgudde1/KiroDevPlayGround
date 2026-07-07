@@ -1,0 +1,40 @@
+# CodeQL SAST scanning per VUL-004
+# Runs on PRs and weekly schedule
+# TODO: Adjust 'language' matrix for your project's languages
+
+name: CodeQL
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1" # Weekly Monday 6am UTC
+
+permissions:
+  security-events: write
+  actions: read
+  contents: read
+
+jobs:
+  analyze:
+    name: CodeQL Analysis
+    runs-on: ubuntu-latest
+    if: false # TODO: Remove this line once GitHub Advanced Security is enabled on the repo
+    strategy:
+      matrix:
+        # TODO: Set to your project's languages (python, javascript, typescript, java, go, csharp, ruby, etc.)
+        language: [python]
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@8aad20d150bbac5944a9f9d289da16a4b0d87c1e # v4.36.2
+        with:
+          languages: ${{ matrix.language }}
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@8aad20d150bbac5944a9f9d289da16a4b0d87c1e # v4.36.2
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@8aad20d150bbac5944a9f9d289da16a4b0d87c1e # v4.36.2
+        with:
+          category: "/language:${{ matrix.language }}"

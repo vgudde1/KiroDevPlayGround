@@ -1,0 +1,23 @@
+# CODEOWNERS — Security-sensitive paths require security team review
+# Per secure-pipeline-standards.md
+
+# Security team must review workflow changes
+.github/workflows/          @Severntrent/security-team
+
+# Security team must review IAM, KMS, WAF, security group changes
+**/iam*.tf                  @Severntrent/security-team
+**/security*.tf             @Severntrent/security-team
+**/kms*.tf                  @Severntrent/security-team
+**/waf*.tf                  @Severntrent/security-team
+**/guardduty*.tf            @Severntrent/security-team
+**/securityhub*.tf          @Severntrent/security-team
+**/config*.tf               @Severntrent/security-team
+
+# Security team must review container definitions
+Dockerfile*                 @Severntrent/security-team
+docker-compose*.yml         @Severntrent/security-team
+
+# Security team must review dependency lock files
+package-lock.json           @Severntrent/security-team
+poetry.lock                 @Severntrent/security-team
+go.sum                      @Severntrent/security-team

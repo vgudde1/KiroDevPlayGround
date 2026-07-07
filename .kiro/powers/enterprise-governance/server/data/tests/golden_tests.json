@@ -1,0 +1,68 @@
+{
+  "approved_actions": [
+    {
+      "input": {"action": "actions/checkout", "version": "v7.0.0"},
+      "expected": {"approved": true, "correct_sha": "9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0"}
+    },
+    {
+      "input": {"action": "actions/checkout", "version": "v3.0.0"},
+      "expected": {"approved": true, "version_mismatch": true, "approved_version": "v7.0.0"}
+    },
+    {
+      "input": {"action": "some/unknown-action", "version": "v1.0.0"},
+      "expected": {"approved": false}
+    }
+  ],
+  "sla_table": [
+    {
+      "input": {"cvss_score": 9.5},
+      "expected": {"severity": "Critical", "remediation_sla": "24 hours", "pipeline_behaviour": "Block deployment"}
+    },
+    {
+      "input": {"cvss_score": 8.5},
+      "expected": {"severity": "High", "remediation_sla": "7 calendar days", "pipeline_behaviour": "Block deployment"}
+    },
+    {
+      "input": {"cvss_score": 5.0},
+      "expected": {"severity": "Medium", "remediation_sla": "30 calendar days", "pipeline_behaviour": "Warn, allow deployment"}
+    },
+    {
+      "input": {"cvss_score": 2.0},
+      "expected": {"severity": "Low", "remediation_sla": "90 calendar days", "pipeline_behaviour": "Allow deployment"}
+    }
+  ],
+  "classify_field": [
+    {
+      "input": {"field_name": "customerEmail", "contains_pii": true, "description": "customer email address", "cloud_provider": "azure"},
+      "expected": {"classification": "customer-sensitive", "encryption": "Customer-managed key in Key Vault (HSM-backed)"}
+    },
+    {
+      "input": {"field_name": "apiSecret", "contains_pii": false, "description": "API secret key for external service", "cloud_provider": "aws"},
+      "expected": {"classification": "secret", "encryption": "Customer-managed KMS key (CMK) with key policy"}
+    },
+    {
+      "input": {"field_name": "projectName", "contains_pii": false, "description": "name of the project", "cloud_provider": "azure"},
+      "expected": {"classification": "customer-sensitive"}
+    }
+  ],
+  "placement": [
+    {
+      "input": {"lob": "customer", "service_type": "analytics", "integrations": ["cosmos_db", "entra_id"], "data_classification": "commercially-sensitive"},
+      "expected": {"recommended_provider": "azure", "recommended_location": "uksouth", "confidence": "high"}
+    },
+    {
+      "input": {"lob": "asset", "service_type": "iot_pipeline", "integrations": ["dynamodb", "lambda", "kinesis"], "data_classification": "unclassified"},
+      "expected": {"recommended_provider": "aws", "recommended_location": "eu-west-2", "confidence": "high"}
+    }
+  ],
+  "security_requirements": [
+    {
+      "input": {"cloud_provider": "aws", "resource_type": "lambda"},
+      "expected_keys": ["mandatory_services", "network_requirements", "identity_requirements", "resource_specific"]
+    },
+    {
+      "input": {"cloud_provider": "azure", "resource_type": "function_app"},
+      "expected_keys": ["mandatory_services", "network_requirements", "identity_requirements", "resource_specific"]
+    }
+  ]
+}

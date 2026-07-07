@@ -1,0 +1,67 @@
+# Dependabot configuration per VUL-014
+# Checks for dependency updates weekly
+# Patch versions auto-merged via dependabot-auto-merge.yml
+
+version: 2
+updates:
+  # GitHub Actions
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci"
+    # Major version PRs require the patching-review skill before merging.
+    # Do NOT auto-merge major bumps. Run: "Review this Dependabot PR" with Kiro.
+    # Patch versions auto-merge via dependabot-auto-merge.yml.
+
+  # TODO: Uncomment ecosystems relevant to your project
+  # See docs/guides/DEPENDENCY-ACTIONS-RUNBOOK.md Section 14
+
+  # Python (pip) — enabled by default (template uses Python for scripts and MCP server)
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "deps"
+
+  # JavaScript/TypeScript (npm)
+  # - package-ecosystem: "npm"
+  #   directory: "/frontend"
+  #   schedule:
+  #     interval: "weekly"
+  #   commit-message:
+  #     prefix: "deps"
+
+  # Java (Maven)
+  # - package-ecosystem: "maven"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   commit-message:
+  #     prefix: "deps"
+
+  # Java (Gradle)
+  # - package-ecosystem: "gradle"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   commit-message:
+  #     prefix: "deps"
+
+  # Terraform
+  # - package-ecosystem: "terraform"
+  #   directory: "/terraform"
+  #   schedule:
+  #     interval: "weekly"
+  #   commit-message:
+  #     prefix: "deps"
+
+  # Docker (container base images)
+  # - package-ecosystem: "docker"
+  #   directory: "/"
+  #   schedule:
+  #     interval: "weekly"
+  #   commit-message:
+  #     prefix: "deps"

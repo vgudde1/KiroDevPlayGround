@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Regenerate control mapping MD from CSV",
+  "description": "When the control-standard-mapping CSV is edited, regenerate the human-readable markdown version",
+  "version": "1.0.0",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["docs/compliance/control-standard-mapping.csv"]
+  },
+  "then": {
+    "type": "runCommand",
+    "command": "uv run --no-project --python 3.12 .github/scripts/generate_controls_md.py"
+  }
+}

@@ -1,0 +1,68 @@
+# Example: Using the Azure security baseline module
+#
+# Add this to your project's Terraform configuration.
+# The module deploys all mandatory Azure security services per
+# security-monitoring-standards.md and data-protection-standards.md.
+
+module "azure_security_baseline" {
+  source = "git::https://github.com/Severntrent/SecureByDesign.git//modules/azure-security-baseline"
+
+  project_name        = "my-project"
+  environment         = "prod"
+  location            = "uksouth"
+  resource_group_name = azurerm_resource_group.security.name
+  subscription_id     = data.azurerm_client_config.current.subscription_id
+  tenant_id           = data.azurerm_client_config.current.tenant_id
+
+  # Key Vault — who can administer keys and secrets
+  key_vault_administrators = [
+    data.azurerm_client_config.current.object_id,  # current deployer
+    "SECURITY_TEAM_GROUP_OBJECT_ID"
+  ]
+
+  # Network — enable if you have a VNet
+  enable_network_watcher = true
+  vnet_id                = azurerm_virtual_network.main.id
+  subnet_ids             = [azurerm_subnet.private.id]
+
+  tags = {
+    Project     = "my-project"
+    Environment = "prod"
+    Owner       = "platform-team"
+    ManagedBy   = "terraform"
+  }
+}
+
+data "azurerm_client_config" "current" {}
+
+resource "azurerm_resource_group" "security" {
+  name     = "rg-my-project-security-prod"
+  location = "uksouth"
+}
+
+# Use the Key Vaults for your data stores:
+#
+# resource "azurerm_key_vault_key" "db_encryption" {
+#   name         = "db-encryption-key"
+#   key_vault_id = module.azure_security_baseline.key_vault_restricted_id
+#   key_type     = "RSA"
+#   key_size     = 2048
+#   key_opts     = ["encrypt", "decrypt", "wrapKey", "unwrapKey"]
+# }
+#
+# resource "azurerm_storage_account" "docs" {
+#   ...
+#   customer_managed_key {
+#     key_vault_key_id = azurerm_key_vault_key.docs_encryption.id
+#   }
+# }
+#
+# Subscribe PagerDuty to security alerts:
+#
+# resource "azurerm_monitor_action_group" "pagerduty" {
+#   ...
+#   webhook_receiver {
+#     name        = "pagerduty"
+#     service_uri = "https://events.pagerduty.com/integration/YOUR_KEY/enqueue"
+#   }
+# }

@@ -1,0 +1,25 @@
+# Auto-detect text files and normalise line endings
+* text=auto
+
+# Force LF for scripts (bash breaks with CRLF)
+*.sh text eol=lf
+*.py text eol=lf
+
+# Force LF for config/CI files
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+
+# Markdown and docs — LF for consistency
+*.md text eol=lf
+
+# Terraform
+*.tf text eol=lf
+*.tfvars text eol=lf
+
+# Explicitly binary
+*.png binary
+*.jpg binary
+*.ico binary

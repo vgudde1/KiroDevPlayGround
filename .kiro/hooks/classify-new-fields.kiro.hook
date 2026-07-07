@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Classify new data model fields",
+  "description": "When data model or schema files are edited, check if new fields need classification using the classify_field tool",
+  "version": "1.0.0",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["**/models/*.py", "**/schemas/*.py", "**/models/**/*.py", "**/contracts.py"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A data model file was modified. Check if any new or unclassified fields exist. For each field that lacks a classification comment, call the classify_field tool to determine its classification level and report the results."
+  }
+}

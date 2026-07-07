@@ -1,0 +1,30 @@
+# Example: Deploy Azure budget control using project-config.yaml
+#
+# The project-config.yaml at the repo root is the single source of truth.
+# Read it with yamldecode and pass values to the module.
+
+locals {
+  config   = yamldecode(file("${path.root}/project-config.yaml"))
+  project  = local.config.project
+  contacts = local.config.contacts
+  budget   = local.config.budget
+  tags     = local.config.tags
+}
+
+module "azure_budget_control" {
+  source = "git::https://github.com/Severntrent/SecureByDesign.git//modules/azure-budget-control"
+
+  project_name         = local.project.name
+  environment          = local.tags.Environment
+  resource_group_id    = azurerm_resource_group.main.id
+  monthly_budget_limit = local.budget.monthly_limit
+
+  alert_email_addresses = [
+    local.contacts.finops,
+    local.contacts.tech_lead,
+  ]
+
+  filter_tags = {
+    Project = [local.project.name]
+  }
+}

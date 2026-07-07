@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Validate ADD control claims",
+  "description": "After design or infrastructure changes, verify claimed controls have implementation evidence",
+  "version": "1.0.0",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["docs/design/**/*.md", "infrastructure/**/*.tf", "modules/**/*.tf"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A design document or infrastructure file was modified. Run validate_controls.py to check that all control IDs claimed in the ADD have corresponding implementation evidence in the repo. Report any controls that are claimed but not evidenced."
+  }
+}
